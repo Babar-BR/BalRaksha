@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Public Report | Missing Child Identification System{% endblock %}
+{% block content %}
+<section class="panel">
+    <h2>Submit a public report</h2>
+    <p class="muted">Reports are private and available to authorized officials. A photo suggestion is not an identification.</p>
+    <form method="post" action="{% url 'UploadAction' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {% for field in form %}
+            <div class="form-row">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {{ field.errors }}
+            </div>
+        {% endfor %}
+        <button type="submit">Submit report</button>
+    </form>
+</section>
+{% endblock %}

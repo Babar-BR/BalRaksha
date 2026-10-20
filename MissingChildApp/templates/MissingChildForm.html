@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}{{ title|default:'Edit missing-child record' }} | Missing Child Identification System{% endblock %}
+{% block content %}
+<section class="panel">
+    <h2>{{ title|default:"Edit missing-child record" }}</h2>
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {% for field in form %}
+            <div class="form-row">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {{ field.errors }}
+                {% if field.name == "photo" %}<small>JPEG, PNG, or WebP; maximum 5 MB.</small>{% endif %}
+            </div>
+        {% endfor %}
+        <button type="submit">Save record</button>
+    </form>
+</section>
+{% endblock %}

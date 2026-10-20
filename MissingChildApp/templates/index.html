@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel">
+    <h2>Community reports and official review</h2>
+    <p>Members of the public can submit a sighting with a location and photograph. Authorized officials can register missing children and review reports separately.</p>
+    <p>When the face-matching package is installed, a report may be compared with active registered records. A possible match is only a suggestion for official verification, never a confirmed identification.</p>
+    <p><a class="button" href="{% url 'Upload' %}">Submit a public report</a></p>
+</section>
+{% endblock %}

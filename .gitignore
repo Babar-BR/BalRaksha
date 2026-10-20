@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Local database and secrets
+*.sqlite3
+.env
+.env.*
+
+# Private uploaded files
+media/
+
+# Generated files
+staticfiles/
+
+# IDE settings
+.vscode/
+
+# Logs
+*.log

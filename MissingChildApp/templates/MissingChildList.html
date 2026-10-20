@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Registered Children | Missing Child Identification System{% endblock %}
+{% block content %}
+<section class="panel">
+    <h2>Registered missing children</h2>
+    {% if children %}
+        <table>
+            <thead><tr><th>Photo</th><th>Name</th><th>Age</th><th>Last seen</th><th>Date missing</th><th>Status</th><th>Record</th></tr></thead>
+            <tbody>
+            {% for child in children %}
+                <tr>
+                    <td><img class="photo" src="{% url 'PrivatePhoto' 'child' child.pk %}" alt="Photo of {{ child.child_name }}"></td>
+                    <td>{{ child.child_name }}</td><td>{{ child.age }}</td><td>{{ child.last_seen_location }}</td>
+                    <td>{{ child.missing_since }}</td><td>{{ child.get_status_display }}</td>
+                    <td><a href="{% url 'MissingChildDetail' child.pk %}">View details</a></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No missing-child records are registered.</p>
+    {% endif %}
+</section>
+{% endblock %}

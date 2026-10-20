@@ -1,0 +1,66 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Missing Child Identification System{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'style.css' %}">
+    <style>
+        #wrapper { max-width: 980px; width: calc(100% - 24px); margin: 24px auto; }
+        #header, #menu { box-sizing: border-box; width: 100%; }
+        #header { min-height: 120px; height: auto; padding: 20px 30px; }
+        #logo { position: static; height: auto; line-height: 1.3; padding: 8px 0; }
+        #logo h1 { color: #fff; font-size: 28px; }
+        #menu { height: auto; min-height: 60px; padding: 0 12px; line-height: 1.5; }
+        #menu ul { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 16px 0; margin: 0; }
+        #menu ul li { display: inline-flex; padding: 0; }
+        #menu a, #menu button { color: #fff; font: inherit; font-size: 16px; background: none; border: 0; cursor: pointer; text-decoration: none; }
+        #page { box-sizing: border-box; width: 100%; padding: 28px; }
+        .panel { background: #fff; border: 1px solid #d4d4d4; padding: 20px; margin-bottom: 20px; }
+        .form-row { margin: 0 0 16px; }
+        .form-row label { display: block; font-weight: bold; margin-bottom: 4px; }
+        .form-row input, .form-row select, .form-row textarea { box-sizing: border-box; max-width: 100%; width: 100%; padding: 8px; font: inherit; }
+        .form-row input[type=file] { padding: 4px; }
+        button, .button { display: inline-block; padding: 8px 14px; border: 1px solid #0f7777; background: #0f7777; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
+        table { width: 100%; border-collapse: collapse; overflow-wrap: anywhere; }
+        th, td { text-align: left; vertical-align: top; padding: 8px; border: 1px solid #d4d4d4; }
+        th { background: #eee; }
+        .messages, .errorlist { padding: 10px 14px; margin: 0 0 16px; background: #fff3cd; color: #553f00; }
+        .errorlist { list-style: none; background: #fbe9e7; color: #7a2117; }
+        .muted { color: #5c5b5b; }
+        .photo { max-width: 240px; height: auto; }
+        @media (max-width: 640px) {
+            #wrapper { margin: 0 auto; }
+            #page { padding: 16px 8px; }
+            .panel { padding: 14px; }
+            table { display: block; overflow-x: auto; }
+            #menu ul { gap: 10px 16px; }
+        }
+    </style>
+</head>
+<body>
+<div id="wrapper">
+    <header id="header"><div id="logo"><h1>Missing Child Identification System</h1></div></header>
+    <nav id="menu" aria-label="Main navigation">
+        <ul>
+            <li><a href="{% url 'index' %}">Home</a></li>
+            <li><a href="{% url 'Upload' %}">Public report</a></li>
+            {% if user.is_authenticated and user.is_staff %}
+                <li><a href="{% url 'OfficialScreen' %}">Dashboard</a></li>
+                <li><a href="{% url 'MissingChildRegister' %}">Register child</a></li>
+                <li><a href="{% url 'MissingChildList' %}">Missing children</a></li>
+                <li><a href="{% url 'ViewUpload' %}">Public reports</a></li>
+                <li><form method="post" action="{% url 'Logout' %}">{% csrf_token %}<button type="submit">Log out</button></form></li>
+            {% else %}
+                <li><a href="{% url 'Login' %}">Official login</a></li>
+            {% endif %}
+        </ul>
+    </nav>
+    <main id="page">
+        {% if messages %}<div class="messages" role="status">{% for message in messages %}<p>{{ message }}</p>{% endfor %}</div>{% endif %}
+        {% block content %}{% endblock %}
+    </main>
+</div>
+</body>
+</html>

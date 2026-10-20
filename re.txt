@@ -1,0 +1,4 @@
+Conda create -n child python=3.7.4
+
+Conda activate python
+

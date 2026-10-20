@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Public Reports | Missing Child Identification System{% endblock %}
+{% block content %}
+<section class="panel">
+	<h2>Public reports</h2>
+	{% if reports %}
+		<table>
+			<thead><tr><th>Reporter</th><th>Child</th><th>Contact</th><th>Location</th><th>Photo</th><th>Date</th><th>Photo result</th></tr></thead>
+			<tbody>
+			{% for report in reports %}
+				<tr>
+					<td>{{ report.person_name }}</td>
+					<td>{{ report.child_name }}</td>
+					<td>{{ report.contact_no }}</td>
+					<td>{{ report.location }}</td>
+					<td><a href="{% url 'PrivatePhoto' 'report' report.pk %}">View private photo</a></td>
+					<td>{{ report.upload_date }}</td>
+					<td>
+						{{ report.get_match_result_display }}
+						{% if report.possible_match %}<br><a href="{% url 'MissingChildDetail' report.possible_match.pk %}">Review suggested record</a>{% endif %}
+					</td>
+				</tr>
+			{% endfor %}
+			</tbody>
+		</table>
+	{% else %}
+		<p>No public reports have been submitted.</p>
+	{% endif %}
+</section>
+{% endblock %}

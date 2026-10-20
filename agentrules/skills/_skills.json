@@ -1,0 +1,14 @@
+{
+  "version": 28,
+  "generatedAt": "2026-10-19T13:28:43.303Z",
+  "marker": "<!-- SN-SCRIPTSYNC:SKILL instructionsSchemaVersion=28 -->",
+  "files": [
+    "snu-agent-api/SKILL.md",
+    "snu-aix-experience/SKILL.md",
+    "snu-artifacts/SKILL.md",
+    "snu-browser-debug/SKILL.md",
+    "snu-coding-standards/SKILL.md",
+    "snu-form-automation/SKILL.md",
+    "snu-reference/SKILL.md"
+  ]
+}

@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}{{ child.child_name }} | Missing Child Identification System{% endblock %}
+{% block content %}
+<section class="panel">
+    <h2>{{ child.child_name }}</h2>
+    <img class="photo" src="{% url 'PrivatePhoto' 'child' child.pk %}" alt="Photo of {{ child.child_name }}">
+    <p><strong>Age:</strong> {{ child.age }}</p>
+    <p><strong>Gender:</strong> {{ child.get_gender_display }}</p>
+    <p><strong>Last seen:</strong> {{ child.last_seen_location }}</p>
+    <p><strong>Date missing:</strong> {{ child.missing_since }}</p>
+    <p><strong>Parent/guardian:</strong> {{ child.guardian_name }}</p>
+    <p><strong>Contact:</strong> {{ child.guardian_contact }}</p>
+    <p><strong>Identifying details:</strong> {{ child.identifying_details|default:"None recorded"|linebreaksbr }}</p>
+    <p><strong>Status:</strong> {{ child.get_status_display }}</p>
+    <p><a class="button" href="{% url 'MissingChildEdit' child.pk %}">Edit record</a></p>
+</section>
+<section class="panel">
+    <h3>Update record status</h3>
+    <form method="post" action="{% url 'MissingChildStatus' child.pk %}">
+        {% csrf_token %}
+        <div class="form-row"><label for="id_status">Status</label>{{ status_form.status }}</div>
+        <button type="submit">Update status</button>
+    </form>
+</section>
+<section class="panel">
+    <h3>Public reports suggested for review</h3>
+    {% if reports %}
+        <ul>
+        {% for report in reports %}
+            <li>{{ report.upload_date }}: {{ report.child_name }} reported at {{ report.location }}. <a href="{% url 'PrivatePhoto' 'report' report.pk %}">View private report photo</a></li>
+        {% endfor %}
+        </ul>
+    {% else %}
+        <p>No public report is linked as a possible match.</p>
+    {% endif %}
+</section>
+{% endblock %}
