@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.conf import settings
+from django.core import mail
 from django.contrib.staticfiles import finders
 from django.contrib.staticfiles.finders import get_finders
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -21,7 +22,8 @@ from .face_matching import (
 	choose_candidate,
 	find_possible_match,
 )
-from .models import Missing, MissingChild
+from .models import Missing, MissingChild, Notification, PoliceStation
+from .notifications import create_possible_match_notifications, station_for_location
 
 
 def image_upload(name="child.png", color=(20, 100, 180)):
@@ -132,6 +134,7 @@ class MissingChildWorkflowTests(TestCase):
 			reverse("UploadAction"),
 			{
 				"person_name": "Public Reporter",
+				"reporter_email": "reporter@example.com",
 				"child_name": "Child Seen",
 				"contact_no": "+1 555 123 4567",
 				"location": "Market street",
@@ -190,6 +193,7 @@ class MissingChildWorkflowTests(TestCase):
 			reverse("UploadAction"),
 			{
 				"person_name": "Public Reporter",
+				"reporter_email": "reporter@example.com",
 				"child_name": "Child Seen",
 				"contact_no": "+1 555 123 4567",
 				"location": "Market street",
@@ -216,6 +220,7 @@ class MissingChildWorkflowTests(TestCase):
 			reverse("UploadAction"),
 			{
 				"person_name": "Public Reporter",
+				"reporter_email": "reporter@example.com",
 				"child_name": "Child Seen",
 				"contact_no": "+1 555 123 4567",
 				"location": "Market street",
@@ -226,6 +231,270 @@ class MissingChildWorkflowTests(TestCase):
 		report = Missing.objects.get(child_name="Child Seen")
 		self.assertEqual(report.match_result, Missing.MATCH_UNAVAILABLE)
 		self.assertIsNone(report.possible_match)
+
+
+class NotificationWorkflowTests(TestCase):
+	def setUp(self):
+		self.media_directory = tempfile.TemporaryDirectory()
+		self.media_settings = override_settings(MEDIA_ROOT=self.media_directory.name)
+		self.media_settings.enable()
+		self.addCleanup(self.media_settings.disable)
+		self.addCleanup(self.media_directory.cleanup)
+		self.email_settings = override_settings(
+			EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+			DEFAULT_FROM_EMAIL="noreply@example.com",
+			BALRAKSHA_SITE_URL="http://testserver",
+			BALRAKSHA_ADMIN_NOTIFICATION_EMAIL="",
+		)
+		self.email_settings.enable()
+		self.addCleanup(self.email_settings.disable)
+		mail.outbox = []
+		self.official = get_user_model().objects.create_user(
+			username="notifier", password="a-long-test-password", is_staff=True
+		)
+		self.child = MissingChild.objects.create(
+			child_name="Asha Example",
+			age=9,
+			gender="female",
+			last_seen_location="Central station",
+			missing_since=date.today(),
+			guardian_name="Parent Confidential",
+			guardian_contact="+91 99999 12345",
+			guardian_email="guardian-private@example.com",
+			photo=image_upload("notification-child.png"),
+			registered_by=self.official,
+		)
+		self.station = PoliceStation.objects.create(
+			name="Central Police Station",
+			district="Central District",
+			city="Example City",
+			state="Example State",
+			address="1 Example Road",
+			official_email="central-police@example.com",
+			official_contact_number="+91 11111 22222",
+			coverage_areas="Market Street, Market",
+		)
+
+	def submit_report(self, result, location="Market Street"):
+		from .face_matching import FaceMatchDecision
+
+		decision = FaceMatchDecision(
+			result,
+			child=self.child if result == Missing.MATCH_POSSIBLE else None,
+			similarity=0.82 if result == Missing.MATCH_POSSIBLE else None,
+		)
+		with patch("MissingChildApp.views.find_possible_match", return_value=decision):
+			with self.captureOnCommitCallbacks(execute=True):
+				response = self.client.post(
+					reverse("UploadAction"),
+					{
+						"person_name": "Public Reporter",
+						"reporter_email": "reporter@example.com",
+						"child_name": "Child Seen",
+						"contact_no": "+1 555 123 4567",
+						"location": location,
+						"image": image_upload("notification-report.png", (180, 40, 60)),
+					},
+				)
+		return response, Missing.objects.latest("id")
+
+	def test_possible_match_sends_police_and_reporter_emails(self):
+		response, report = self.submit_report(Missing.MATCH_POSSIBLE)
+
+		self.assertEqual(response.status_code, 302)
+		self.assertEqual(report.police_station, self.station)
+		self.assertEqual(
+			set(mail.outbox[index].to[0] for index in range(len(mail.outbox))),
+			{"central-police@example.com", "reporter@example.com"},
+		)
+		self.assertEqual(
+			Notification.objects.filter(report=report, status=Notification.STATUS_SENT).count(),
+			2,
+		)
+		self.assertIn("Identity has not been confirmed", mail.outbox[0].body)
+		self.assertIn("Similarity score: 0.82", mail.outbox[0].body)
+
+	def test_no_email_for_no_reliable_match(self):
+		self.submit_report(Missing.MATCH_NONE)
+
+		self.assertEqual(mail.outbox, [])
+		self.assertEqual(Notification.objects.count(), 0)
+
+	def test_no_email_for_no_face(self):
+		self.submit_report(Missing.MATCH_NO_FACE)
+
+		self.assertEqual(mail.outbox, [])
+		self.assertEqual(Notification.objects.count(), 0)
+
+	def test_no_email_when_matching_is_unavailable(self):
+		self.submit_report(Missing.MATCH_UNAVAILABLE)
+
+		self.assertEqual(mail.outbox, [])
+		self.assertEqual(Notification.objects.count(), 0)
+
+	def test_location_maps_using_most_specific_configured_coverage(self):
+		more_specific = PoliceStation.objects.create(
+			name="Market Street Police Station",
+			district="Central District",
+			city="Example City",
+			state="Example State",
+			address="2 Example Road",
+			official_email="market-police@example.com",
+			official_contact_number="+91 33333 44444",
+			coverage_areas="Near Market Street",
+		)
+
+		self.assertEqual(station_for_location("Near Market Street"), more_specific)
+
+	def test_no_station_match_creates_manual_assignment_alert(self):
+		response, report = self.submit_report(
+			Missing.MATCH_POSSIBLE, location="Unmapped village"
+		)
+
+		self.assertEqual(response.status_code, 302)
+		self.assertIsNone(report.police_station)
+		alert = Notification.objects.get(
+			report=report, recipient_type=Notification.TYPE_ADMIN
+		)
+		self.assertEqual(alert.status, Notification.STATUS_PENDING_ASSIGNMENT)
+		self.assertEqual(mail.outbox[0].to, ["reporter@example.com"])
+		self.assertIn("has not yet been mapped", mail.outbox[0].body)
+		self.client.force_login(self.official)
+		self.client.post(
+			reverse("PossibleMatchAssignStation", args=[report.pk]),
+			{"police_station": self.station.pk},
+		)
+		alert.refresh_from_db()
+		self.assertEqual(alert.status, Notification.STATUS_RESOLVED)
+		self.assertIn("central-police@example.com", mail.outbox[-1].to)
+
+	def test_equal_coverage_matches_are_left_unassigned(self):
+		PoliceStation.objects.create(
+			name="Another Market Station",
+			district="Other District",
+			city="Example City",
+			state="Example State",
+			address="3 Example Road",
+			official_email="other-police@example.com",
+			official_contact_number="+91 55555 66666",
+			coverage_areas="Market Street",
+		)
+
+		self.assertIsNone(station_for_location("Market Street"))
+
+	def test_repeated_notification_dispatch_does_not_duplicate_email(self):
+		_response, report = self.submit_report(Missing.MATCH_POSSIBLE)
+		create_possible_match_notifications(report.pk, "http://testserver")
+
+		self.assertEqual(len(mail.outbox), 2)
+		self.assertEqual(report.notifications.count(), 2)
+
+	def test_smtp_failure_does_not_lose_report_and_marks_delivery_failed(self):
+		from smtplib import SMTPException
+
+		with patch(
+			"MissingChildApp.notifications.send_mail",
+			side_effect=SMTPException("mail server refused connection"),
+		):
+			_response, report = self.submit_report(Missing.MATCH_POSSIBLE)
+
+		report.refresh_from_db()
+		self.assertEqual(report.match_result, Missing.MATCH_POSSIBLE)
+		self.assertEqual(
+			report.notifications.filter(status=Notification.STATUS_FAILED).count(),
+			2,
+		)
+
+	def test_reporter_acknowledgement_has_station_contact_not_guardian_details(self):
+		self.submit_report(Missing.MATCH_POSSIBLE)
+		reporter_email = next(
+			message for message in mail.outbox if message.to == ["reporter@example.com"]
+		)
+
+		self.assertIn("Central Police Station", reporter_email.body)
+		self.assertIn("+91 11111 22222", reporter_email.body)
+		self.assertNotIn("Parent Confidential", reporter_email.body)
+		self.assertNotIn("+91 99999 12345", reporter_email.body)
+		self.assertNotIn("guardian-private@example.com", reporter_email.body)
+
+	def test_guardian_email_requires_staff_verification_and_does_not_mark_found(self):
+		_response, report = self.submit_report(Missing.MATCH_POSSIBLE)
+		self.client.force_login(self.official)
+		self.client.post(reverse("GuardianNotification", args=[report.pk]))
+		self.assertEqual(len(mail.outbox), 2)
+
+		self.client.post(
+			reverse("PossibleMatchVerification", args=[report.pk]),
+			{"verification_status": Missing.VERIFICATION_VERIFIED, "verification_notes": "Verified by officer"},
+		)
+		self.client.post(reverse("GuardianNotification", args=[report.pk]))
+
+		report.refresh_from_db()
+		self.child.refresh_from_db()
+		self.assertEqual(self.child.status, MissingChild.STATUS_MISSING)
+		self.assertEqual(report.verification_status, Missing.VERIFICATION_VERIFIED)
+		self.assertEqual(len(mail.outbox), 3)
+		self.assertEqual(
+			report.notifications.filter(
+				recipient_type=Notification.TYPE_GUARDIAN,
+				status=Notification.STATUS_SENT,
+			).count(),
+			1,
+		)
+		guardian_notice = report.notifications.get(
+			recipient_type=Notification.TYPE_GUARDIAN
+		)
+		self.assertIsNotNone(guardian_notice.sent_at)
+
+	def test_unauthorized_user_cannot_manage_stations_or_possible_matches(self):
+		_response, report = self.submit_report(Missing.MATCH_POSSIBLE)
+
+		station_page = self.client.get(reverse("PoliceStationList"))
+		review_page = self.client.get(
+			reverse("PossibleMatchReview", args=[report.pk])
+		)
+
+		self.assertEqual(station_page.status_code, 302)
+		self.assertEqual(review_page.status_code, 302)
+		self.assertIn(reverse("Login"), station_page["Location"])
+		self.assertIn(reverse("Login"), review_page["Location"])
+
+	def test_staff_can_open_notification_review_and_station_management(self):
+		_response, report = self.submit_report(Missing.MATCH_POSSIBLE)
+		self.client.force_login(self.official)
+
+		review_page = self.client.get(
+			reverse("PossibleMatchReview", args=[report.pk])
+		)
+		station_page = self.client.get(reverse("PoliceStationList"))
+
+		self.assertEqual(review_page.status_code, 200)
+		self.assertContains(review_page, "Pending Verification")
+		self.assertContains(review_page, "Assign police station")
+		self.assertEqual(station_page.status_code, 200)
+		self.assertContains(station_page, "Central Police Station")
+
+	def test_failed_notification_can_be_retried_by_official(self):
+		from smtplib import SMTPException
+
+		with patch(
+			"MissingChildApp.notifications.send_mail",
+			side_effect=SMTPException("temporary failure"),
+		):
+			_response, report = self.submit_report(Missing.MATCH_POSSIBLE)
+		notification = report.notifications.get(recipient_type=Notification.TYPE_REPORTER)
+		self.client.force_login(self.official)
+
+		response = self.client.post(
+			reverse(
+				"NotificationRetry",
+				args=[report.pk, notification.pk],
+			)
+		)
+
+		notification.refresh_from_db()
+		self.assertEqual(response.status_code, 302)
+		self.assertEqual(notification.status, Notification.STATUS_SENT)
 
 
 class FaceCandidateSelectionTests(TestCase):

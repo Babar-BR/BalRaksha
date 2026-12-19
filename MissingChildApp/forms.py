@@ -1,12 +1,11 @@
 import re
 import warnings
 from datetime import date
-
 from django import forms
 from django.core.exceptions import ValidationError
 from PIL import Image, UnidentifiedImageError
 
-from .models import Missing, MissingChild
+from .models import Missing, MissingChild, PoliceStation
 
 
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
@@ -52,6 +51,7 @@ class MissingChildForm(forms.ModelForm):
             "missing_since",
             "guardian_name",
             "guardian_contact",
+            "guardian_email",
             "photo",
             "identifying_details",
         ]
@@ -102,13 +102,66 @@ class MissingChildStatusForm(forms.ModelForm):
 
 
 class PublicReportForm(forms.ModelForm):
+    reporter_email = forms.EmailField(required=True)
     image = forms.ImageField(validators=[validate_uploaded_image])
 
     class Meta:
         model = Missing
-        fields = ["person_name", "child_name", "contact_no", "location", "image"]
+        fields = [
+            "person_name",
+            "child_name",
+            "contact_no",
+            "reporter_email",
+            "location",
+            "sighting_datetime",
+            "image",
+        ]
+        widgets = {
+            "sighting_datetime": forms.DateTimeInput(attrs={"type": "datetime-local"}),
+        }
 
     def clean_contact_no(self):
         contact = self.cleaned_data["contact_no"].strip()
         validate_contact(contact)
         return contact
+
+
+class PoliceStationForm(forms.ModelForm):
+    class Meta:
+        model = PoliceStation
+        fields = [
+            "name",
+            "district",
+            "city",
+            "state",
+            "address",
+            "official_email",
+            "official_contact_number",
+            "coverage_areas",
+            "is_active",
+        ]
+        widgets = {
+            "address": forms.Textarea(attrs={"rows": 3}),
+            "coverage_areas": forms.Textarea(attrs={"rows": 4}),
+        }
+
+
+class ReportVerificationForm(forms.ModelForm):
+    class Meta:
+        model = Missing
+        fields = ["verification_status", "verification_notes"]
+        widgets = {
+            "verification_notes": forms.Textarea(attrs={"rows": 3}),
+        }
+
+
+class StationAssignmentForm(forms.Form):
+    police_station = forms.ModelChoiceField(
+        queryset=PoliceStation.objects.none(), required=True
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["police_station"].queryset = PoliceStation.objects.filter(
+            is_active=True
+        )

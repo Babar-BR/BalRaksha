@@ -1,30 +1,27 @@
 {% extends 'base.html' %}
-{% block title %}Public Reports | Missing Child Identification System{% endblock %}
+{% block title %}Public Reports | BalRaksha{% endblock %}
 {% block content %}
-<section class="panel">
-	<h2>Public reports</h2>
+<section class="page-section">
+	<div class="page-heading reveal"><p class="eyebrow eyebrow--dark"><span class="eyebrow__line"></span> Official review</p><h1>Public reports</h1><p>Photo suggestions are leads for review, never confirmed identities.</p></div>
 	{% if reports %}
-		<table>
-			<thead><tr><th>Reporter</th><th>Child</th><th>Contact</th><th>Location</th><th>Photo</th><th>Date</th><th>Photo result</th></tr></thead>
-			<tbody>
-			{% for report in reports %}
+		<div class="table-shell reveal"><div class="table-scroll"><table class="data-table">
+			<thead><tr><th>Reporter</th><th>Child</th><th>Contact</th><th>Location</th><th>Station</th><th>Photo</th><th>Date</th><th>Photo result</th><th>Notifications</th></tr></thead>
+			<tbody>{% for report in reports %}
 				<tr>
-					<td>{{ report.person_name }}</td>
-					<td>{{ report.child_name }}</td>
-					<td>{{ report.contact_no }}</td>
-					<td>{{ report.location }}</td>
-					<td><a href="{% url 'PrivatePhoto' 'report' report.pk %}">View private photo</a></td>
-					<td>{{ report.upload_date }}</td>
-					<td>
-						{{ report.get_match_result_display }}
-						{% if report.possible_match %}<br><a href="{% url 'MissingChildDetail' report.possible_match.pk %}">Review suggested record</a>{% endif %}
-					</td>
+					<td data-label="Reporter">{{ report.person_name }}</td>
+					<td data-label="Child">{{ report.child_name }}</td>
+					<td data-label="Contact">{{ report.contact_no }}</td>
+					<td data-label="Location">{{ report.location }}</td>
+					<td data-label="Station">{{ report.police_station|default:"Needs assignment" }}</td>
+					<td data-label="Photo"><a class="table-link" href="{% url 'PrivatePhoto' 'report' report.pk %}">View private photo</a></td>
+					<td data-label="Date">{{ report.upload_date }}</td>
+					<td data-label="Photo result"><span class="status-badge status-badge--{{ report.match_result }}">{{ report.get_match_result_display }}</span>{% if report.possible_match %}<a class="table-link table-link--below" href="{% url 'MissingChildDetail' report.possible_match.pk %}">Review suggested record</a>{% endif %}{% if report.match_result == "possible_match" %}<a class="table-link table-link--below" href="{% url 'PossibleMatchReview' report.pk %}">Manage verification</a>{% endif %}</td>
+					<td data-label="Notifications">{% for notification in report.notifications.all %}<span class="status-badge status-badge--{{ notification.status }}">{{ notification.get_status_display }}</span>{% empty %}<span>None</span>{% endfor %}</td>
 				</tr>
-			{% endfor %}
-			</tbody>
-		</table>
+			{% endfor %}</tbody>
+		</table></div></div>
 	{% else %}
-		<p>No public reports have been submitted.</p>
+		<div class="empty-state reveal"><span class="empty-state__mark" aria-hidden="true">BR</span><h2>No reports yet</h2><p>No public reports have been submitted.</p></div>
 	{% endif %}
 </section>
 {% endblock %}

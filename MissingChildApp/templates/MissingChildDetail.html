@@ -1,37 +1,43 @@
 {% extends 'base.html' %}
-{% block title %}{{ child.child_name }} | Missing Child Identification System{% endblock %}
+{% block title %}{{ child.child_name }} | BalRaksha{% endblock %}
 {% block content %}
-<section class="panel">
-    <h2>{{ child.child_name }}</h2>
-    <img class="photo" src="{% url 'PrivatePhoto' 'child' child.pk %}" alt="Photo of {{ child.child_name }}">
-    <p><strong>Age:</strong> {{ child.age }}</p>
-    <p><strong>Gender:</strong> {{ child.get_gender_display }}</p>
-    <p><strong>Last seen:</strong> {{ child.last_seen_location }}</p>
-    <p><strong>Date missing:</strong> {{ child.missing_since }}</p>
-    <p><strong>Parent/guardian:</strong> {{ child.guardian_name }}</p>
-    <p><strong>Contact:</strong> {{ child.guardian_contact }}</p>
-    <p><strong>Identifying details:</strong> {{ child.identifying_details|default:"None recorded"|linebreaksbr }}</p>
-    <p><strong>Status:</strong> {{ child.get_status_display }}</p>
-    <p><a class="button" href="{% url 'MissingChildEdit' child.pk %}">Edit record</a></p>
+<section class="page-section">
+    <div class="page-heading page-heading--row reveal">
+        <div><p class="eyebrow eyebrow--dark"><span class="eyebrow__line"></span> Official record</p><h1>{{ child.child_name }}</h1><span class="status-badge status-badge--{{ child.status }}">{{ child.get_status_display }}</span></div>
+        <a class="button button--outline" href="{% url 'MissingChildEdit' child.pk %}">Edit record</a>
+    </div>
+    <div class="profile-layout reveal">
+        <div class="profile-photo"><img src="{% url 'PrivatePhoto' 'child' child.pk %}" alt="Photo of {{ child.child_name }}"></div>
+        <div class="profile-details">
+            <div class="detail-pair"><span>Age</span><strong>{{ child.age }}</strong></div>
+            <div class="detail-pair"><span>Gender</span><strong>{{ child.get_gender_display }}</strong></div>
+            <div class="detail-pair"><span>Last seen</span><strong>{{ child.last_seen_location }}</strong></div>
+            <div class="detail-pair"><span>Date missing</span><strong>{{ child.missing_since }}</strong></div>
+            <div class="detail-pair"><span>Parent / guardian</span><strong>{{ child.guardian_name }}</strong></div>
+            <div class="detail-pair"><span>Contact</span><strong>{{ child.guardian_contact }}</strong></div>
+            <div class="detail-pair"><span>Guardian email</span><strong>{{ child.guardian_email|default:"Not recorded" }}</strong></div>
+            <div class="detail-pair detail-pair--wide"><span>Identifying details</span><strong>{{ child.identifying_details|default:"None recorded"|linebreaksbr }}</strong></div>
+        </div>
+    </div>
 </section>
-<section class="panel">
-    <h3>Update record status</h3>
-    <form method="post" action="{% url 'MissingChildStatus' child.pk %}">
+<section class="content-section reveal">
+    <div class="section-heading section-heading--compact"><div><p class="eyebrow eyebrow--dark"><span class="eyebrow__line"></span> Record management</p><h2>Update status</h2></div></div>
+    <form class="inline-form" method="post" action="{% url 'MissingChildStatus' child.pk %}">
         {% csrf_token %}
         <div class="form-row"><label for="id_status">Status</label>{{ status_form.status }}</div>
-        <button type="submit">Update status</button>
+        <button class="button button--primary" type="submit">Update status</button>
     </form>
 </section>
-<section class="panel">
-    <h3>Public reports suggested for review</h3>
+<section class="content-section reveal">
+    <div class="section-heading section-heading--compact"><div><p class="eyebrow eyebrow--dark"><span class="eyebrow__line"></span> Report review</p><h2>Possible-match reports</h2><p class="muted">A suggestion is not a confirmed identity. Verify every report independently.</p></div></div>
     {% if reports %}
-        <ul>
+        <div class="report-link-list">
         {% for report in reports %}
-            <li>{{ report.upload_date }}: {{ report.child_name }} reported at {{ report.location }}. <a href="{% url 'PrivatePhoto' 'report' report.pk %}">View private report photo</a></li>
+            <article class="report-link-card"><div><span class="report-link-card__date">{{ report.upload_date }}</span><h3>{{ report.child_name }}</h3><p>Reported at {{ report.location }}</p></div><a class="button button--outline button--small" href="{% url 'PrivatePhoto' 'report' report.pk %}">View private photo</a></article>
         {% endfor %}
-        </ul>
+        </div>
     {% else %}
-        <p>No public report is linked as a possible match.</p>
+        <div class="empty-state empty-state--inline"><p>No public report is linked as a possible match.</p></div>
     {% endif %}
 </section>
 {% endblock %}

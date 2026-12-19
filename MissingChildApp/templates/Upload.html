@@ -1,20 +1,28 @@
 {% extends 'base.html' %}
-{% block title %}Public Report | Missing Child Identification System{% endblock %}
+{% block title %}Public Report | BalRaksha{% endblock %}
 {% block content %}
-<section class="panel">
-    <h2>Submit a public report</h2>
-    <p class="muted">Reports are private and available to authorized officials. A photo suggestion is not an identification.</p>
-    <form method="post" action="{% url 'UploadAction' %}" enctype="multipart/form-data">
-        {% csrf_token %}
-        {{ form.non_field_errors }}
-        {% for field in form %}
-            <div class="form-row">
-                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                {{ field }}
-                {{ field.errors }}
-            </div>
-        {% endfor %}
-        <button type="submit">Submit report</button>
-    </form>
+<section class="page-section page-section--narrow">
+    <div class="page-heading reveal">
+        <p class="eyebrow eyebrow--dark"><span class="eyebrow__line"></span> Community report</p>
+        <h1>Share what you saw.</h1>
+        <p>Your information can help officials review a sighting. Please provide clear, accurate details.</p>
+    </div>
+    <div class="form-panel reveal">
+        <div class="privacy-note"><span class="privacy-note__mark" aria-hidden="true">i</span><p>Reports are private and available to authorized officials. A photo suggestion is not an identification.</p></div>
+        <form method="post" action="{% url 'UploadAction' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% for field in form %}
+                <div class="form-row{% if field.errors %} form-row--error{% endif %}">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<small class="field-help">{{ field.help_text }}</small>{% endif %}
+                    {% if field.field.widget.input_type == "file" %}<small class="field-help">Upload a clear JPEG, PNG, or WebP photo, up to 5 MB.</small>{% endif %}
+                    {{ field.errors }}
+                </div>
+            {% endfor %}
+            <button class="button button--primary" type="submit">Submit report <span class="button__arrow" aria-hidden="true">&#8594;</span></button>
+        </form>
+    </div>
 </section>
 {% endblock %}

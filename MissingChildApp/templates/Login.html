@@ -1,14 +1,24 @@
 {% extends 'base.html' %}
-{% block title %}Official Login | Missing Child Identification System{% endblock %}
+{% block title %}Official Login | BalRaksha{% endblock %}
 {% block content %}
-<section class="panel">
-    <h2>Official login</h2>
-    <form method="post" action="{% url 'Login' %}">
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{{ next }}">
-        <div class="form-row"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required></div>
-        <div class="form-row"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
-        <button type="submit">Log in</button>
-    </form>
+<section class="auth-layout page-section">
+    <div class="auth-aside reveal">
+        <p class="eyebrow"><span class="eyebrow__line"></span> Authorized access</p>
+        <h1>Every careful review<br>starts <em>with you.</em></h1>
+        <p>Sign in to review community reports and manage missing-child records.</p>
+        <span class="auth-aside__rule" aria-hidden="true"></span>
+    </div>
+    <div class="form-panel auth-panel reveal reveal--delay">
+        <p class="form-panel__eyebrow">Official workspace</p>
+        <h2>Welcome back</h2>
+        <p class="form-panel__intro">Use your authorized staff account to continue.</p>
+        <form method="post" action="{% url 'Login' %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}">
+            <div class="form-row"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required></div>
+            <div class="form-row"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+            <button class="button button--primary button--wide" type="submit">Log in <span class="button__arrow" aria-hidden="true">&#8594;</span></button>
+        </form>
+    </div>
 </section>
 {% endblock %}

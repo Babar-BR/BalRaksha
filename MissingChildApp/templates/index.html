@@ -1,9 +1,61 @@
 {% extends 'base.html' %}
+{% block title %}BalRaksha | Every Child Deserves to Be Found{% endblock %}
 {% block content %}
-<section class="panel">
-    <h2>Community reports and official review</h2>
-    <p>Members of the public can submit a sighting with a location and photograph. Authorized officials can register missing children and review reports separately.</p>
-    <p>When the face-matching package is installed, a report may be compared with active registered records. A possible match is only a suggestion for official verification, never a confirmed identification.</p>
-    <p><a class="button" href="{% url 'Upload' %}">Submit a public report</a></p>
+<section class="hero" aria-labelledby="hero-title">
+    <div class="hero__texture" aria-hidden="true"></div>
+    <div class="hero__inner">
+        <div class="hero__copy reveal">
+            <p class="eyebrow"><span class="eyebrow__line"></span> A community-powered response</p>
+            <h1 id="hero-title">Every Child<br><span>Deserves to Be Found.</span></h1>
+            <p class="hero__intro">A trusted place for the public to share a sighting and for authorized officials to review reports and missing-child records.</p>
+            <div class="hero__actions">
+                <a class="button button--primary" href="{% url 'Upload' %}">Submit a public report <span class="button__arrow" aria-hidden="true">&#8594;</span></a>
+                <a class="button button--light" href="{% url 'Login' %}">Official login</a>
+            </div>
+            <p class="hero__note"><span class="note-mark" aria-hidden="true">i</span> Photo suggestions are not identification. Every report needs official review.</p>
+        </div>
+        <div class="hero-visual reveal reveal--delay" aria-label="Three steps from public sighting to official review">
+            <div class="hero-visual__frame">
+                <div class="hero-visual__topline"><span class="signal-dot"></span><span>COMMUNITY TO CARE</span><span class="hero-visual__index">01 / 03</span></div>
+                <div class="journey-line" aria-hidden="true"><span></span><span></span><span></span></div>
+                <div class="journey-step journey-step--one">
+                    <span class="journey-step__number">01</span>
+                    <span class="journey-step__icon" aria-hidden="true"><span class="icon-pin"></span></span>
+                    <div><strong>Share a sighting</strong><small>Details, location and photo</small></div>
+                </div>
+                <div class="journey-step journey-step--two">
+                    <span class="journey-step__number">02</span>
+                    <span class="journey-step__icon journey-step__icon--teal" aria-hidden="true"><span class="icon-search"></span></span>
+                    <div><strong>Review a suggestion</strong><small>Possible matches are not proof</small></div>
+                </div>
+                <div class="journey-step journey-step--three">
+                    <span class="journey-step__number">03</span>
+                    <span class="journey-step__icon journey-step__icon--coral" aria-hidden="true"><span class="icon-check"></span></span>
+                    <div><strong>Official verification</strong><small>Authorized staff assess reports</small></div>
+                </div>
+                <div class="hero-visual__seal" aria-hidden="true"><span class="seal-ring"></span><span class="seal-core">BR</span></div>
+                <span class="hero-particle hero-particle--one" aria-hidden="true"></span>
+                <span class="hero-particle hero-particle--two" aria-hidden="true"></span>
+                <span class="hero-particle hero-particle--three" aria-hidden="true"></span>
+            </div>
+            <span class="visual-caption"><span></span> Every report deserves a careful response</span>
+        </div>
+    </div>
+    <a class="scroll-cue" href="#how-it-works"><span class="scroll-cue__wheel" aria-hidden="true"></span><span>Explore</span></a>
+</section>
+<section class="intro-section" id="how-it-works">
+    <div class="section-heading reveal">
+        <p class="eyebrow eyebrow--dark"><span class="eyebrow__line"></span> One shared purpose</p>
+        <h2>From a sighting<br>to a <em>human review.</em></h2>
+    </div>
+    <div class="intro-copy reveal">
+        <p>BalRaksha brings public reports and official missing-child records into one private review workflow. A photo comparison can offer a lead when the matching models are available, but an authorized official must verify every suggestion.</p>
+        <a class="text-link" href="{% url 'Upload' %}">Share what you saw <span aria-hidden="true">&#8594;</span></a>
+    </div>
+</section>
+<section class="principles" aria-label="How BalRaksha handles reports">
+    <article class="principle reveal"><span class="principle__index">01</span><h3>Community reports</h3><p>Share a child’s details, a location and a photograph with the officials who can review it.</p></article>
+    <article class="principle reveal reveal--delay-small"><span class="principle__index">02</span><h3>Private by design</h3><p>Report details and photographs are available only through authorized official pages.</p></article>
+    <article class="principle reveal reveal--delay-medium"><span class="principle__index">03</span><h3>People make decisions</h3><p>Automated photo suggestions are only leads. They never confirm a child’s identity.</p></article>
 </section>
 {% endblock %}

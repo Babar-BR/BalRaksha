@@ -8,6 +8,7 @@ venv/
 *.sqlite3
 .env
 .env.*
+!.env.example
 
 # Private uploaded files
 media/
@@ -20,3 +21,5 @@ staticfiles/
 
 # Logs
 *.log
+DB.txt
+testImages/

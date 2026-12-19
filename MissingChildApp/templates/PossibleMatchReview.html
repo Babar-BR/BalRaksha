@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block title %}Review possible match | BalRaksha{% endblock %}
+{% block content %}
+<section class="page-section">
+    <div class="page-heading reveal">
+        <p class="eyebrow eyebrow--dark"><span class="eyebrow__line"></span> Official review</p>
+        <h1>Possible match — report #{{ report.pk }}</h1>
+        <p>This AI-generated suggestion is not a confirmed identity or recovery. Verify it before contacting the guardian.</p>
+    </div>
+    <div class="profile-details reveal">
+        <div class="detail-pair"><span>Registered child</span><strong><a href="{% url 'MissingChildDetail' report.possible_match.pk %}">{{ report.possible_match.child_name }}</a> (age {{ report.possible_match.age }})</strong></div>
+        <div class="detail-pair"><span>Similarity score</span><strong>{{ report.match_score|default:"Not available" }}</strong></div>
+        <div class="detail-pair"><span>Sighting location</span><strong>{{ report.location }}</strong></div>
+        <div class="detail-pair"><span>Sighting date/time</span><strong>{{ report.sighting_datetime|default:report.upload_date }}</strong></div>
+        <div class="detail-pair"><span>Reporter</span><strong>{{ report.person_name }} — {{ report.contact_no }} — {{ report.reporter_email }}</strong></div>
+        <div class="detail-pair"><span>Mapped station</span><strong>{{ report.police_station|default:"No station mapped — manual assignment required" }}</strong></div>
+        <div class="detail-pair"><span>Report photograph</span><strong><a href="{% url 'PrivatePhoto' 'report' report.pk %}">View private photo</a></strong></div>
+        <div class="detail-pair"><span>Child photograph</span><strong><a href="{% url 'PrivatePhoto' 'child' report.possible_match.pk %}">View private photo</a></strong></div>
+    </div>
+</section>
+
+<section class="content-section reveal">
+    <div class="section-heading section-heading--compact"><div><p class="eyebrow eyebrow--dark"><span class="eyebrow__line"></span> Human verification</p><h2>{{ report.get_verification_status_display }}</h2></div></div>
+    {% if report.verified_by %}<p>Reviewed by {{ report.verified_by.get_username }} at {{ report.verified_at }}.</p>{% endif %}
+    <form method="post" action="{% url 'PossibleMatchVerification' report.pk %}">
+        {% csrf_token %}
+        {{ verification_form.non_field_errors }}
+        {% for field in verification_form %}
+            <div class="form-row"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>
+        {% endfor %}
+        <button class="button button--primary" type="submit">Save verification</button>
+    </form>
+</section>
+
+<section class="content-section reveal">
+    <div class="section-heading section-heading--compact"><div><p class="eyebrow eyebrow--dark"><span class="eyebrow__line"></span> Location routing</p><h2>Assign police station</h2></div></div>
+    <form method="post" action="{% url 'PossibleMatchAssignStation' report.pk %}" class="inline-form">
+        {% csrf_token %}
+        <div class="form-row"><label for="{{ station_form.police_station.id_for_label }}">Active station</label>{{ station_form.police_station }}{{ station_form.police_station.errors }}</div>
+        <button class="button button--primary" type="submit">Assign station</button>
+    </form>
+</section>
+
+<section class="content-section reveal">
+    <div class="section-heading section-heading--compact"><div><p class="eyebrow eyebrow--dark"><span class="eyebrow__line"></span> Delivery tracking</p><h2>Notifications</h2></div></div>
+    {% if notifications %}
+        <div class="report-link-list">
+        {% for notification in notifications %}
+            <article class="report-link-card">
+                <div>
+                    <span class="status-badge status-badge--{{ notification.status }}">{{ notification.get_status_display }}</span>
+                    <h3>{{ notification.get_recipient_type_display }}</h3>
+                    {% if notification.recipient_email %}<p>Recipient: {{ notification.recipient_email }}</p>{% endif %}
+                    {% if notification.sent_at %}<p>Sent: {{ notification.sent_at }}</p>{% endif %}
+                    {% if notification.error_message %}<p>{{ notification.error_message }}</p>{% endif %}
+                </div>
+                {% if notification.status == "failed" %}
+                    <form method="post" action="{% url 'NotificationRetry' report.pk notification.pk %}">
+                        {% csrf_token %}
+                        <button class="button button--outline button--small" type="submit">Retry email</button>
+                    </form>
+                {% endif %}
+            </article>
+        {% endfor %}
+        </div>
+    {% else %}
+        <p>No notification records are available.</p>
+    {% endif %}
+</section>
+
+<section class="content-section reveal">
+    <div class="section-heading section-heading--compact"><div><p class="eyebrow eyebrow--dark"><span class="eyebrow__line"></span> Guardian contact</p><h2>Notify parent or guardian</h2><p class="muted">Only initiate this after official verification. Their details are not sent to the reporter.</p></div></div>
+    {% if report.verification_status == "verified" and report.possible_match.guardian_email %}
+        {% if guardian_notification %}
+            <p>Guardian notification status: <strong>{{ guardian_notification.get_status_display }}</strong>.</p>
+            {% if guardian_notification.status == "failed" %}
+                <form method="post" action="{% url 'NotificationRetry' report.pk guardian_notification.pk %}">
+                    {% csrf_token %}
+                    <button class="button button--outline" type="submit">Retry guardian notification</button>
+                </form>
+            {% endif %}
+        {% else %}
+            <form method="post" action="{% url 'GuardianNotification' report.pk %}">
+                {% csrf_token %}
+                <button class="button button--primary" type="submit">Send verified guardian notification</button>
+            </form>
+        {% endif %}
+    {% elif report.verification_status != "verified" %}
+        <p>Guardian notification is unavailable until an official marks this report Verified.</p>
+    {% else %}
+        <p>No guardian email address is recorded on the child record.</p>
+    {% endif %}
+</section>
+{% endblock %}

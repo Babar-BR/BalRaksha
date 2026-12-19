@@ -3,6 +3,8 @@ import mimetypes
 from django.contrib import messages
 from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
 from django.contrib.auth.decorators import user_passes_test
+from django.conf import settings
+from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -16,8 +18,21 @@ from .face_matching import (
     FaceMatchingUnavailable,
     find_possible_match,
 )
-from .forms import MissingChildForm, MissingChildStatusForm, PublicReportForm
-from .models import Missing, MissingChild
+from .forms import (
+    MissingChildForm,
+    MissingChildStatusForm,
+    PoliceStationForm,
+    PublicReportForm,
+    ReportVerificationForm,
+    StationAssignmentForm,
+)
+from .models import Missing, MissingChild, Notification, PoliceStation
+from .notifications import (
+    assign_police_station,
+    create_possible_match_notifications,
+    notify_guardian,
+    retry_failed_notification,
+)
 
 
 def official_required(view):
@@ -75,6 +90,12 @@ def OfficialScreen(request):
                 status=MissingChild.STATUS_MISSING
             ).count(),
             "report_count": Missing.objects.count(),
+            "failed_notification_count": Notification.objects.filter(
+                status=Notification.STATUS_FAILED
+            ).count(),
+            "pending_assignment_count": Notification.objects.filter(
+                status=Notification.STATUS_PENDING_ASSIGNMENT
+            ).count(),
         },
     )
 
@@ -82,7 +103,9 @@ def OfficialScreen(request):
 @require_GET
 @official_required
 def ViewUpload(request):
-    reports = Missing.objects.select_related("possible_match").all()
+    reports = Missing.objects.select_related(
+        "possible_match", "police_station"
+    ).prefetch_related("notifications").all()
     return render(request, "ViewUpload.html", {"reports": reports})
 
 
@@ -109,8 +132,18 @@ def UploadAction(request):
     report.possible_match = decision.child
     report.match_score = decision.similarity
     report.status = result_messages.get(decision.result, result_messages[Missing.MATCH_NONE])
+    report.sighting_datetime = (
+        report.sighting_datetime or timezone.now()
+    )
     report.upload_date = timezone.now().strftime("%Y-%m-%d %H:%M:%S")
-    report.save()
+    with transaction.atomic():
+        report.save()
+        if decision.result == Missing.MATCH_POSSIBLE:
+            base_url = settings.BALRAKSHA_SITE_URL
+            transaction.on_commit(
+                lambda report_id=report.pk, site_url=base_url:
+                    create_possible_match_notifications(report_id, site_url)
+            )
 
     messages.success(request, "Thank you. " + report.status)
     return redirect("Upload")
@@ -185,6 +218,175 @@ def MissingChildStatus(request, pk):
     else:
         messages.error(request, "Choose a valid record status.")
     return redirect("MissingChildDetail", pk=child.pk)
+
+
+@require_GET
+@official_required
+def PoliceStationList(request):
+    stations = PoliceStation.objects.all()
+    return render(request, "PoliceStationList.html", {"stations": stations})
+
+
+@require_http_methods(["GET", "POST"])
+@official_required
+def PoliceStationCreate(request):
+    form = PoliceStationForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        station = form.save()
+        messages.success(request, "Police station saved.")
+        return redirect("PoliceStationList")
+    return render(
+        request,
+        "PoliceStationForm.html",
+        {"form": form, "title": "Add a police station"},
+        status=400 if request.method == "POST" else 200,
+    )
+
+
+@require_http_methods(["GET", "POST"])
+@official_required
+def PoliceStationEdit(request, pk):
+    station = get_object_or_404(PoliceStation, pk=pk)
+    form = PoliceStationForm(request.POST or None, instance=station)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Police station updated.")
+        return redirect("PoliceStationList")
+    return render(
+        request,
+        "PoliceStationForm.html",
+        {"form": form, "title": "Edit police station"},
+        status=400 if request.method == "POST" else 200,
+    )
+
+
+@require_GET
+@official_required
+def PossibleMatchReview(request, pk):
+    report = get_object_or_404(
+        Missing.objects.select_related(
+            "possible_match", "police_station", "verified_by"
+        ).prefetch_related("notifications"),
+        pk=pk,
+        match_result=Missing.MATCH_POSSIBLE,
+    )
+    notifications = list(report.notifications.all())
+    guardian_notification = next(
+        (
+            notification
+            for notification in notifications
+            if notification.recipient_type == Notification.TYPE_GUARDIAN
+        ),
+        None,
+    )
+    return render(
+        request,
+        "PossibleMatchReview.html",
+        {
+            "report": report,
+            "verification_form": ReportVerificationForm(instance=report),
+            "station_form": StationAssignmentForm(
+                initial={"police_station": report.police_station_id}
+            ),
+            "notifications": notifications,
+            "guardian_notification": guardian_notification,
+        },
+    )
+
+
+@require_POST
+@official_required
+def PossibleMatchVerification(request, pk):
+    report = get_object_or_404(
+        Missing, pk=pk, match_result=Missing.MATCH_POSSIBLE
+    )
+    form = ReportVerificationForm(request.POST, instance=report)
+    if form.is_valid():
+        report = form.save(commit=False)
+        if report.verification_status == Missing.VERIFICATION_PENDING:
+            report.verified_by = None
+            report.verified_at = None
+        else:
+            report.verified_by = request.user
+            report.verified_at = timezone.now()
+        report.save()
+        messages.success(request, "Report verification status updated.")
+    else:
+        messages.error(request, "Choose a valid verification status.")
+    return redirect("PossibleMatchReview", pk=report.pk)
+
+
+@require_POST
+@official_required
+def PossibleMatchAssignStation(request, pk):
+    report = get_object_or_404(
+        Missing, pk=pk, match_result=Missing.MATCH_POSSIBLE
+    )
+    form = StationAssignmentForm(request.POST)
+    if form.is_valid():
+        notification = assign_police_station(
+            report,
+            form.cleaned_data["police_station"],
+            settings.BALRAKSHA_SITE_URL,
+        )
+        if notification.status == Notification.STATUS_FAILED:
+            messages.error(
+                request,
+                "Station assigned, but its email failed. Retry it from this report.",
+            )
+        else:
+            messages.success(request, "Police station assigned for review.")
+    else:
+        messages.error(request, "Choose an active police station.")
+    return redirect("PossibleMatchReview", pk=report.pk)
+
+
+@require_POST
+@official_required
+def NotificationRetry(request, pk, notification_pk):
+    notification = get_object_or_404(
+        Notification.objects.select_related("report"),
+        pk=notification_pk,
+        report_id=pk,
+    )
+    if (
+        notification.recipient_type == Notification.TYPE_GUARDIAN
+        and notification.report.verification_status != Missing.VERIFICATION_VERIFIED
+    ):
+        messages.error(
+            request, "Guardian notification requires a currently verified report."
+        )
+    elif notification.status != Notification.STATUS_FAILED:
+        messages.error(request, "Only failed notifications can be retried.")
+    elif retry_failed_notification(notification):
+        messages.success(request, "Notification sent.")
+    else:
+        messages.error(request, "Notification retry failed.")
+    return redirect("PossibleMatchReview", pk=pk)
+
+
+@require_POST
+@official_required
+def GuardianNotification(request, pk):
+    report = get_object_or_404(
+        Missing.objects.select_related("possible_match", "police_station"),
+        pk=pk,
+        match_result=Missing.MATCH_POSSIBLE,
+    )
+    try:
+        notification, created = notify_guardian(
+            report, settings.BALRAKSHA_SITE_URL
+        )
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        if not created:
+            messages.info(request, "A guardian notification already exists for this recipient.")
+        elif notification.status == Notification.STATUS_SENT:
+            messages.success(request, "Guardian notification sent.")
+        else:
+            messages.error(request, "Guardian notification failed; retry it below.")
+    return redirect("PossibleMatchReview", pk=report.pk)
 
 
 @require_GET

@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Police stations | BalRaksha{% endblock %}
+{% block content %}
+<section class="page-section">
+    <div class="page-heading page-heading--row reveal">
+        <div><p class="eyebrow eyebrow--dark"><span class="eyebrow__line"></span> Official settings</p><h1>Police stations</h1><p>Only configured coverage terms are used to route sightings. Ambiguous locations require manual assignment.</p></div>
+        <a class="button button--primary" href="{% url 'PoliceStationCreate' %}">Add station</a>
+    </div>
+    {% if stations %}
+        <div class="record-grid">
+        {% for station in stations %}
+            <article class="record-card">
+                <div class="record-card__body">
+                    <div class="record-card__topline"><span class="status-badge">{{ station.is_active|yesno:"Active,Inactive" }}</span></div>
+                    <h2>{{ station.name }}</h2>
+                    <p>{{ station.district }}, {{ station.city }}, {{ station.state }}</p>
+                    <p>{{ station.address }}</p>
+                    <p><span class="detail-label">Official email</span>{{ station.official_email }}</p>
+                    <p><span class="detail-label">Official contact</span>{{ station.official_contact_number }}</p>
+                    <p><span class="detail-label">Coverage terms</span>{{ station.coverage_areas|linebreaksbr }}</p>
+                    <a class="text-link" href="{% url 'PoliceStationEdit' station.pk %}">Edit station</a>
+                </div>
+            </article>
+        {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state"><h2>No stations configured</h2><p>Add verified station contact details and coverage areas before expecting automatic routing.</p></div>
+    {% endif %}
+</section>
+{% endblock %}

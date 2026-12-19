@@ -1,13 +1,19 @@
 {% extends 'base.html' %}
-{% block title %}Official Dashboard | Missing Child Identification System{% endblock %}
+{% block title %}Official Dashboard | BalRaksha{% endblock %}
 {% block content %}
-<section class="panel">
-		<h2>Official dashboard</h2>
-		<p>Signed in as {{ request.user.get_username }}.</p>
-		<p><strong>{{ missing_child_count }}</strong> active missing-child records</p>
-		<p><strong>{{ report_count }}</strong> public reports</p>
-		<p><a class="button" href="{% url 'MissingChildRegister' %}">Register a missing child</a></p>
-		<p><a href="{% url 'MissingChildList' %}">View registered children</a></p>
-		<p><a href="{% url 'ViewUpload' %}">Review public reports</a></p>
+<section class="page-section">
+	<div class="page-heading reveal">
+		<p class="eyebrow eyebrow--dark"><span class="eyebrow__line"></span> Official workspace</p>
+		<h1>Good day, {{ request.user.get_username }}.</h1>
+		<p>Review reports and manage registered missing-child records.</p>
+	</div>
+	<div class="stats-grid">
+		<a class="stat-card stat-card--teal reveal" href="{% url 'MissingChildList' %}"><span class="stat-card__label">Active records</span><strong class="stat-card__number">{{ missing_child_count }}</strong><span class="stat-card__link">View missing children <span aria-hidden="true">&#8594;</span></span></a>
+		<a class="stat-card stat-card--coral reveal reveal--delay-small" href="{% url 'ViewUpload' %}"><span class="stat-card__label">Public reports</span><strong class="stat-card__number">{{ report_count }}</strong><span class="stat-card__link">Review reports <span aria-hidden="true">&#8594;</span></span></a>
+		<a class="action-card reveal reveal--delay-medium" href="{% url 'MissingChildRegister' %}"><span class="action-card__icon" aria-hidden="true">+</span><span><strong>Register a child</strong><small>Create a private missing-child record</small></span><span class="button__arrow" aria-hidden="true">&#8594;</span></a>
+		<a class="stat-card stat-card--coral reveal" href="{% url 'ViewUpload' %}"><span class="stat-card__label">Failed notifications</span><strong class="stat-card__number">{{ failed_notification_count }}</strong><span class="stat-card__link">Review delivery status <span aria-hidden="true">&#8594;</span></span></a>
+		<a class="stat-card stat-card--teal reveal reveal--delay-small" href="{% url 'ViewUpload' %}"><span class="stat-card__label">Unassigned station alerts</span><strong class="stat-card__number">{{ pending_assignment_count }}</strong><span class="stat-card__link">Assign a station <span aria-hidden="true">&#8594;</span></span></a>
+		<a class="action-card reveal reveal--delay-medium" href="{% url 'PoliceStationList' %}"><span class="action-card__icon" aria-hidden="true">+</span><span><strong>Police stations</strong><small>Manage coverage and official contacts</small></span><span class="button__arrow" aria-hidden="true">&#8594;</span></a>
+	</div>
 </section>
 {% endblock %}
