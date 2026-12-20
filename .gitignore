@@ -18,8 +18,13 @@ staticfiles/
 
 # IDE settings
 .vscode/
+.ipynb_checkpoints/
 
-# Logs
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Logs and local notes
 *.log
 DB.txt
 testImages/
